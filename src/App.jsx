@@ -9,6 +9,10 @@ export default function App() {
   const [form, setForm] = useState({ name: '', email: '', message: '' })
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [submittedText, setSubmittedText] = useState('')
+  const [textSending, setTextSending] = useState(false)
+  const [textNotice, setTextNotice] = useState('')
+  const [textNoticeIsError, setTextNoticeIsError] = useState(false)
 
   useEffect(() => {
     fetch(`${API}/content/`)
@@ -42,6 +46,34 @@ export default function App() {
       setNotice(err.message || 'Не удалось отправить заявку.')
     } finally {
       setSending(false)
+    }
+  }
+
+  async function sendText(event) {
+    event.preventDefault()
+    setTextSending(true)
+    setTextNotice('')
+    setTextNoticeIsError(false)
+
+    try {
+      const response = await fetch(`${API}/text/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: submittedText }),
+      })
+      const result = await response.json()
+      if (!response.ok) {
+        const validationError = Object.values(result).flat().find((value) => typeof value === 'string')
+        throw new Error(validationError || 'Не удалось сохранить текст. Попробуйте ещё раз.')
+      }
+
+      setSubmittedText('')
+      setTextNotice(result.detail || 'Текст сохранён в JSON-файл.')
+    } catch (err) {
+      setTextNotice(err.message || 'Не удалось отправить текст.')
+      setTextNoticeIsError(true)
+    } finally {
+      setTextSending(false)
     }
   }
 
@@ -86,6 +118,40 @@ export default function App() {
             {site.services.items.map((item) => <article className="service" key={item.number}>
               <span>{item.number}</span><h3>{item.title}</h3><p>{item.description}</p>
             </article>)}
+          </div>
+        </section>
+
+        <section className="text-storage" id="text-storage">
+          <div className="text-storage-inner wrap">
+            <div>
+              <p className="eyebrow">ПЕРЕДАЧА ДАННЫХ</p>
+              <h2>Отправьте текст на сервер.</h2>
+              <p>Введите любой текст. После отправки сервер добавит его в JSON-файл вместе с датой создания.</p>
+            </div>
+            <form className="text-form" onSubmit={sendText}>
+              <label className="text-form-label" htmlFor="submitted-text">Ваш текст</label>
+              <textarea
+                id="submitted-text"
+                name="submittedText"
+                value={submittedText}
+                onChange={(event) => setSubmittedText(event.target.value)}
+                placeholder="Введите текст для сохранения..."
+                maxLength={10000}
+                rows={5}
+                required
+              />
+              <div className="text-form-footer">
+                <span className="text-counter">{submittedText.length}/10000</span>
+                <button className="button" type="submit" disabled={textSending || !submittedText.trim()}>
+                  {textSending ? 'Отправляем…' : 'Отправить текст'} <span>↗</span>
+                </button>
+              </div>
+              {textNotice && (
+                <p className={`text-notice${textNoticeIsError ? ' text-notice-error' : ''}`} role="status">
+                  {textNotice}
+                </p>
+              )}
+            </form>
           </div>
         </section>
 
